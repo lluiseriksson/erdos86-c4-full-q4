@@ -588,6 +588,31 @@ def main():
     max_q4_fr = Fraction(max_q4_int, L4 * D2)
     overall = max(max_q4_fr, max_tail)
     margin = target - overall
+
+    # 7. Exact integer/Fraction finite-n diagonal constants (Proposition 2.2)
+    K3_num = 0
+    for blk in cert["q3_blocks"]:
+        V = [[int(x) for x in row] for row in blk["V"]]
+        nf = len(V[0])
+        K3_num += max(sum(row[a] * row[a] for row in V) for a in range(nf))
+    K02_num = max(G02[a][a] for a in range(15))
+    K23_num = 0
+    for blk in cert["q2_blocks"]:
+        V = [[int(x) for x in row] for row in blk["V"]]
+        nf = len(V[0])
+        K23_num = max(K23_num, max(sum(row[a] * row[a] for row in V) for a in range(nf)))
+    C_num = K3_num + 5 * K02_num + K23_num
+    K3_fr = Fraction(K3_num, D2)
+    K02_fr = Fraction(K02_num, D2)
+    K23_fr = Fraction(K23_num, D2)
+    C_fr = Fraction(C_num, D2)
+    assert overall + C_fr / (627 - 3) < Fraction(3, 5)
+    assert overall + C_fr / (626 - 3) >= Fraction(3, 5)
+    # Exact threshold for < 1489/2500 = 0.5956:
+    n_596 = 4
+    while overall + C_fr / (n_596 - 3) >= Fraction(596, 1000):
+        n_596 += 1
+
     elapsed_ms = (time.monotonic_ns() - t0) // 1000000
     print(f"Case-1 Opposite-Pair Exhaustive Q4 Check: {n_reps:,} reps -> ALL PASS")
     print(f"  Exact Case-1 Q4 max : {max_q4_fr} ({fmt_dec(max_q4_fr)})")
@@ -595,6 +620,8 @@ def main():
     print(f"  Overall Exact Bound : {overall} ({fmt_dec(overall)})")
     print(f"  Clean Target        : {target} ({fmt_dec(target)})")
     print(f"  Exact Margin        : +{margin} (+{fmt_dec(margin)})")
+    print(f"  Exact Finite-n Const: K3={K3_num}/{D2}, K02={K02_num}/{D2}, K23={K23_num}/{D2}, C={C_num}/{D2}")
+    print(f"  Exact Finite-n <3/5 : n >= 627 PASS (n=626 fails); <0.596 for n >= {n_596}")
     print(f"ALL CHECKS PASSED IN EXACT RATIONAL ARITHMETIC ({elapsed_ms} ms)")
 
 
