@@ -1,0 +1,422 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{openproblem}[theorem]{Open Problem}
+
+\newcommand{\Aut}{\operatorname{Aut}}
+\newcommand{\Stab}{\operatorname{Stab}}
+\newcommand{\ex}{\operatorname{ex}}
+
+\title{\textbf{Certified Full-$Q_4$ Edge Flag-Algebra Bound for Erd\H{o}s Problem~\#86:\\
+$\pi_e(C_4) \le 0.59558316$ via $(0,2)$ Envelopes and Two-Tier Pigeonhole Reduction}}
+
+\author{Lluis Eriksson\\
+\small Independent Researcher, \"Ostersund, Sweden\\
+\small \texttt{editor@airr.science}}
+
+\date{December 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+We establish a new exact rational upper bound on Erd\H{o}s Problem~\#86 (Erd\H{o}s, 1984), which asks for the maximum edge Tur\'an density $\pi_e(C_4) := \lim_{n\to\infty} \ex(Q_n, C_4)/(n 2^{n-1})$ of $C_4$-free subgraphs of the $n$-dimensional hypercube $Q_n$ (conjectured to equal $1/2$). Previous upper bounds progressed from Chung (1992, $0.62284$) and Thomason--Wagner (2009, $0.62256$) to Balogh--Hu--Lidick\'y--Liu (2014, $0.60680$ via $Q_3$ flag algebras), Baber (2012, $0.60318$ via partially defined $Q_4$'s with grey edges), and our recent glued partial-$Q_4$ bound ($0.59913035 < 3/5$, November 2026, Zenodo~\texttt{10.5281/zenodo.24731530}, on a 20-edge glued subcube $W_{\mathrm{glued}} = Q_3 \cup_{Q_2} Q_3$). Evaluating a structured $Q_4$-level flag-algebra functional directly on completely colored $32$-edge $Q_4$'s (eliminating grey-edge and partial-subcube relaxations), we prove that every $C_4$-free subgraph $H_n \subseteq Q_n$ ($n \ge 4$) satisfies $d_e(H_n) \le \lambda_0 + O(1/n)$, and in particular
+\[
+\pi_e(C_4) \;\le\; \lambda_0 \;:=\; \frac{952{,}933{,}058{,}431}{1{,}600{,}000{,}000{,}000} \;=\; 0.5955831615\ldots \;<\; \frac{1489}{2500} \;=\; 0.5956.
+\]
+This improves Baber's 14-year-old $0.60318$ benchmark by $0.007597$ (closing $7.36\%$ of the remaining gap to $1/2$) and improves our November 2026 glued-cube record ($0.59913035$) by $0.003547$ (closing $3.58\%$ of the remaining gap to $1/2$).
+
+Our functional combines $Q_3$-level orthogonal blocks with two genuine $Q_4$-level mechanisms: (i)~a $15 \times 15$ $(0,2)$ Gram block over all $15$ $C_4$-free rooted $Q_2$-flags, whose entrywise linear envelope $(Q_{02})_{a,b} \le \frac{1}{2}(w_a + w_b)$ collapses identically into a per-facet $Q_3$ average $\frac{1}{8}\sum_{f\in\mathcal{F}(Q_4)} \bar{w}(H_4|_f)$ without any support restriction; and (ii)~support-restricted full labeled-type $Q_2 \to Q_3$ Gram blocks coupled with our \emph{Two-Tier Opposite-Face Pigeonhole Reduction} on $Q_4$ ($|\mathcal{S}_{\mathrm{flag}}| = 36 \subsetneq |\mathcal{S}_{\mathrm{enum}}| = 45 \subsetneq |\mathcal{H}_e(Q_3)| = 99$). Case~1 exhaustively certifies all $2{,}102{,}206$ opposite-pair representatives (covering all $3{,}801{,}298$ canonical-bottom valid triples modulo $\Aut(Q_3)\times\mathbb{Z}_2$), while Case~2 collapses the entire no-opposite-pair complement ($k \ge 4$ slack facets with $M_{\mathrm{out}} = 0.49373474 < 1/2$) to $15$ exact linear inequalities. All $12$ finite structural and algebraic soundness theorems are formally verified in Lean~4.31.0 (zero \texttt{sorry}, zero \texttt{native\_decide}, standard axioms only), all bit-level conventions are specified explicitly in Section~\ref{sec:spec}, and the $82.9\text{ KB}$ Gram-factored rational certificate ($D = 10^6$, $L_4 = 384$) is checked by two separate author-authored, AST-audited, pure-stdlib, zero-float Python implementations.
+\end{abstract}
+
+\section{Introduction}\label{sec:intro}
+
+Let $Q_n$ denote the $n$-dimensional hypercube graph on $\{0,1\}^n$ with $|E(Q_n)| = n 2^{n-1}$ edges joining vertices at Hamming distance~$1$. In 1984, Paul Erd\H{o}s~\cite{Erdos1984} posed what is now catalogued as \emph{Erd\H{o}s Problem~\#86} (offering a \$100 prize): determine whether every subgraph of $Q_n$ with $\bigl(\frac{1}{2} + o(1)\bigr) n 2^{n-1}$ edges must contain a 4-cycle $C_4 \cong Q_2$, i.e., whether the edge Tur\'an density
+\[
+\pi_e(C_4) \;:=\; \lim_{n \to \infty} \frac{\ex(Q_n, C_4)}{n 2^{n-1}}
+\]
+equals $1/2$. Selecting every edge between even-weight and odd-weight layers with $\min(\mathrm{wt}(u),\mathrm{wt}(v))$ even avoids all 4-cycles and achieves exact edge density $1/2$; Erd\H{o}s~\cite{Erdos1991} and Brass--Harborth--Nienborg~\cite{Brass1995} refined the finite-$n$ lower bound to $\bigl(\frac{1}{2} + \frac{c}{\sqrt{n}}\bigr) n 2^{n-1}$, while recent computational constructions~\cite{Minamoto2026} have explored explicit $C_4$-free subgraphs of $Q_6$--$Q_{15}$.
+
+On the upper-bound side, analytic counting arguments by Chung~\cite{Chung1992} ($\pi_e(C_4) \le 0.62284$) and Thomason--Wagner~\cite{Thomason2009} ($\pi_e(C_4) \le 0.62256$) were superseded by flag-algebra semidefinite programming~\cite{Razborov2007}: Balogh, Hu, Lidick\'y, and Liu~\cite{Balogh2014} obtained $\pi_e(C_4) \le 0.60680$ at level $Q_3$ ($99$ isomorphism classes of $C_4$-free $Q_3$ edge colorings), and Baber~\cite{Baber2012} lowered the bound to $\pi_e(C_4) \le 0.60318$ via partially defined $Q_4$'s with uncolored (``grey'') edges ($90{,}179$ partial classes). That $0.60318$ bound stood for fourteen years until our November~30, 2026 preprint~\cite{Eriksson2026Erdos86Glued} broke the $3/5$ barrier with $\pi_e(C_4) \le 11{,}982{,}606{,}913 / 20{,}000{,}000{,}000 = 0.59913034565 < 3/5$ using a compact 20-edge glued partial 4-cube $W_{\mathrm{glued}} = Q_3 \cup_{Q_2} Q_3$ ($36{,}579$ classes).
+
+\subsection{Main Results}
+
+In this paper we eliminate partial-subcube and grey-edge relaxations completely, evaluating a structured $Q_4$-level flag-algebra functional directly on completely colored $32$-edge $Q_4$'s. Combining a genuine $Q_4$-level $(0,2)$ Gram block (with an exact per-facet linear envelope that requires no support restriction) with support-restricted $Q_2 \to Q_3$ blocks and our Two-Tier Opposite-Face Pigeonhole Reduction~\cite{Eriksson2026Vertex,Eriksson2026EdgeC6}, we push $\pi_e(C_4)$ strictly below $0.5956 = 1489/2500$:
+
+\begin{theorem}[Certified Full-$Q_4$ Bound for Erd\H{o}s Problem~\#86]\label{thm:c4}
+For every $n \ge 4$ and every $C_4$-free subgraph $H_n \subseteq Q_n$, the edge density $d_e(H_n) := |E(H_n)|/(n 2^{n-1})$ satisfies $d_e(H_n) \le \lambda_0 + O(1/n)$, and in particular
+\[
+\pi_e(C_4) \;\le\; \lambda_0 \;:=\; \frac{952{,}933{,}058{,}431}{1{,}600{,}000{,}000{,}000} \;=\; 0.5955831615\ldots \;<\; \frac{1489}{2500} \;=\; 0.5956.
+\]
+This improves Baber's 2012 bound ($0.60318$) by $0.00759684$ (closing $7.36\%$ of the remaining gap to $1/2$) and improves our November~2026 glued partial-$Q_4$ record ($0.59913035$) by $0.00354718$ (closing $3.58\%$ of the remaining gap to $1/2$).
+\end{theorem}
+
+\begin{theorem}[Two-Tier Opposite-Face Pigeonhole + $(0,2)$ Envelope Reduction on Full $Q_4$]\label{thm:reduction}
+Let $\mathcal{H}_e(Q_3)$ be the $99$ isomorphism classes of $C_4$-free red--blue edge colorings of $Q_3$, and let $\emptyset \neq \mathcal{S}_{\mathrm{flag}} \subsetneq \mathcal{S}_{\mathrm{enum}} \subsetneq \mathcal{H}_e(Q_3)$. Let $B_3 : \mathcal{H}_e(Q_3) \to \mathbb{R}$ be any $Q_3$-level edge flag-algebra functional, let $Q_{02} \succeq 0$ be a symmetric $15 \times 15$ PSD matrix indexed by the $15$ $C_4$-free rooted $Q_2$-flags with an entrywise linear envelope $w \in \mathbb{R}^{15}$ satisfying
+\begin{equation}\label{eq:env02}
+(Q_{02})_{a,b} \;\le\; \frac{w_a + w_b}{2} \qquad \text{for all } a, b \in \{0,\ldots,14\},
+\end{equation}
+and let $\{Q_\tau \succeq 0\}_{\tau=0}^4$ be symmetric full labeled-type $Q_2 \to Q_3$ PSD matrices supported on active wings with $\mathrm{face}(a) \in \mathcal{S}_{\mathrm{flag}}$ and nonnegative per-face envelope $u_F \ge 0$ ($F \in \mathcal{S}_{\mathrm{flag}}$) satisfying
+\begin{equation}\label{eq:env23}
+(Q_\tau)_{a,b} \;\le\; \frac{u_{\mathrm{face}(a)} + u_{\mathrm{face}(b)}}{2}
+\qquad \text{for every } \tau \in \{0..4\} \text{ and all active flags } a, b.
+\end{equation}
+For each $F \in \mathcal{H}_e(Q_3)$, let $\bar{w}(F) := \frac{1}{48}\sum_{(v_0; c_1,c_2)} w(\mathrm{flag}(F|_{v_0;c_1,c_2}))$ be the average of $w$ over the $48$ rooted $Q_2$-faces of $F$, and set $B_3^{\mathrm{tail}}(F) := B_3(F) + \bar{w}(F)$. Define
+\begin{align*}
+M_{\mathrm{out}} &:= \max_{F \notin \mathcal{S}_{\mathrm{enum}}} B_3^{\mathrm{tail}}(F),
+\qquad
+M_{\mathrm{mid}} := \max_{F \in \mathcal{S}_{\mathrm{enum}} \setminus \mathcal{S}_{\mathrm{flag}}} B_3^{\mathrm{tail}}(F), \\
+M_{\mathrm{flag}}(m_f) &:= \max_{F \in \mathcal{S}_{\mathrm{flag}}} \Bigl(B_3^{\mathrm{tail}}(F) + \frac{m_f - 1}{6}\, u_F\Bigr)
+\end{align*}
+for $1 \le m_f \le 4$ (with $M_{\mathrm{flag}}(0) := 0$). Let $B_4(H_4)$ denote the full-$Q_4$ functional defined in~\eqref{eq:B4-def}. If $\lambda \in \mathbb{R}$ satisfies:
+\begin{enumerate}[label=(\roman*),leftmargin=2em]
+    \item $B_4(H_4) \le \lambda$ for every $C_4$-free edge coloring $H_4$ of $Q_4$ having at least one pair of opposite $Q_3$-facets both in $\mathcal{S}_{\mathrm{enum}}$; and
+    \item for all integers $m_f, m_e \ge 0$ with $m_f + m_e \le 4$ and $k := 8 - m_f - m_e \ge 4$ (15 pairs total),
+    \begin{equation}\label{eq:tail-15}
+    \frac{m_f}{8}\, M_{\mathrm{flag}}(m_f) + \frac{m_e}{8}\, M_{\mathrm{mid}} + \frac{k}{8}\, M_{\mathrm{out}} \;\le\; \lambda,
+    \end{equation}
+\end{enumerate}
+then $B_4(H_4) \le \lambda$ holds for every $C_4$-free edge coloring $H_4$ of $Q_4$, and consequently $\pi_e(C_4) \le \lambda$.
+\end{theorem}
+
+\paragraph{Verification Scope.}
+All code, exact rational certificates, Lean~4.31.0 proofs, and CI logs are archived under the MIT license at:\\
+\url{https://github.com/lluiseriksson/erdos86-c4-full-q4}.\\
+The proof separates responsibilities cleanly: (a)~Lean~4.31.0 formally verifies all 12 finite structural and algebraic theorems (\texttt{Basic.lean} and \texttt{PigeonholeQ4.lean}, zero \texttt{sorry}, zero \texttt{native\_decide}, standard axioms only); (b)~Propositions~\ref{prop:c4-in-q2}--\ref{prop:asymp}, Section~\ref{sec:spec}, and Lemma~\ref{lem:case1} prove on paper the $O(1/n)$ asymptotic limit, full bit-level certificate semantics, and Case-1 completeness; and (c)~two separate author-authored, AST-audited, pure-stdlib, zero-float Python implementations verify the exact $D = 10^6$ Gram-factored certificate ($82{,}863$ bytes) across all $2{,}102{,}206$ Case-1 representatives ($3{,}801{,}298$ canonical-bottom valid triples), $120 + 8{,}809 = 8{,}929$ envelope entries, and $15$ tail inequalities.
+
+\section{\texorpdfstring{$C_4$}{C4} Localization, \texorpdfstring{$(0,2)$}{(0,2)} + \texorpdfstring{$(2,3)$}{(2,3)} Functionals, and Exact Specification}\label{sec:prelim}
+
+\subsection{Localization of Every 4-Cycle to a \texorpdfstring{$Q_2$}{Q2}-Face}
+
+\begin{proposition}[Face Containment of $C_4$; Lean~4 \texttt{closed\_walk4\_at\_most\_two\_dirs}]\label{prop:c4-in-q2}
+Identify a subgraph $H_n \subseteq Q_n$ with a red--blue edge coloring of $Q_n$ in which blue edges (bit~$1$) belong to $H_n$ and red edges (bit~$0$) are absent, so ``$C_4$-free'' means avoiding blue 4-cycles. Every closed walk of length $4$ in $Q_n$ ($n \ge 2$) flips at most $2$ distinct coordinates. Consequently, every 4-cycle in $Q_n$ is a $Q_2$-face, and for $n \ge 3$ a coloring of $Q_n$ is $C_4$-free if and only if every $Q_3$-subcube avoids the $6$ blue $Q_2$-faces of $Q_3$.
+\end{proposition}
+
+\begin{proof}
+Each step along a closed 4-walk $d_0, d_1, d_2, d_3 \in \{0,\ldots,n-1\}$ flips one Boolean coordinate, so every flipped coordinate appears an even number of times (at least twice). Letting $S$ be the set of distinct flipped coordinates, $2|S| \le \sum_{i\in S} \mathrm{count}(i) = 4$, giving $|S| \le 2$. Direct enumeration over the $12$ edges of $Q_3$ confirms $6$ forbidden $Q_2$-face masks, $2{,}902$ labeled $C_4$-free edge colorings out of $4{,}096$, and $|\mathcal{H}_e(Q_3)| = 99$ isomorphism classes modulo $\Aut(Q_3)$ ($|\Aut(Q_3)| = 48$).
+\end{proof}
+
+\subsection{Full-\texorpdfstring{$Q_4$}{Q4} Functional with \texorpdfstring{$(0,2)$}{(0,2)} and \texorpdfstring{$Q_2 \to Q_3$}{Q2->Q3} Gram Blocks}
+
+At level $Q_3$, the orthogonal edge flag blocks are $(s,m) = (0,1)$ ($1$ vertex type, $2$ flags) and $(s,m) = (1,2)$ ($2$ edge types: type $0$ has $8$ $C_4$-free flags, while type $1$ has $7$ $C_4$-free flags since the all-blue $Q_2$ mask $15$ is forbidden). Each $Q_3$ block $b \in \{1,2,3\}$ with $Q_b = D^{-2} V_b^\top V_b \succeq 0$ defines
+\[
+s_b(H_3) \;:=\; \frac{1}{48} \sum_{(\theta, A, B) \in \mathcal{E}_{s,m}(Q_3)} \mathbf{1}[H_3|_\theta = t]\, (Q_b)_{\mathrm{flag}(H_3|_A),\,\mathrm{flag}(H_3|_B)},
+\]
+giving $B_3(H_3) := d_e(H_3) + \sum_{b=1}^3 s_b(H_3)$ with exact rational denominator dividing $L_3 D^2$ ($L_3 := 48$). Solving the pure orthogonal $Q_3$ SDP reproduces Balogh--Hu--Lidick\'y--Liu's $Q_3$ baseline $0.60679423$ (reported as $0.6068$~\cite{Balogh2014}).
+
+At level $Q_4$, we combine \textbf{both} genuine $2m - s = 4$ edge flag families:
+\begin{enumerate}[leftmargin=1.8em]
+    \item \textbf{The $(0,2)$ vertex-rooted $Q_2$-pair shift $q_{02}(H_4)$:} Fix a vertex $v_0 \in \{0..15\}$ and an ordered permutation $(c_1, c_2, c_3, c_4)$ of $\{0,1,2,3\}$ ($16 \times 24 = 384$ tuples). Let $F_A(v_0; c_1,c_2)$ and $F_B(v_0; c_3,c_4) \in \{0,\ldots,14\}$ be the $4$-bit edge masks of the two orthogonal $Q_2$-faces rooted at $v_0$ along $(c_1,c_2)$ and $(c_3,c_4)$. Given a symmetric $15 \times 15$ PSD matrix $Q_{02} = D^{-2} V_{02}^\top V_{02} \succeq 0$, define
+    \begin{equation}\label{eq:q02-shift}
+    q_{02}(H_4) \;:=\; \frac{1}{384} \sum_{v_0 \in Q_4} \sum_{(c_1,c_2,c_3,c_4) \in S_4} (Q_{02})_{F_A(v_0;c_1,c_2),\, F_B(v_0;c_3,c_4)}.
+    \end{equation}
+    \item \textbf{The $(2,3)$ stabilizer-averaged $Q_2 \to Q_3$ shift $q(H_4; C)$:} Modulo $\Aut(Q_2)$ ($|\Aut(Q_2)| = 8$), there are $5$ $C_4$-free $Q_2$-types $C_\tau$ ($\tau \in \{0..4\}$) with canonical $4$-bit masks $(0,1,3,6,7)$ and stabilizer orders $|\Stab(C_\tau)| \in \{8,2,2,4,2\}$. Every $g \in \Aut(Q_2)$ extends canonically to $\tilde{g} \in \Aut(Q_3)$ fixing the extension direction ($\tilde{g}(v)=g(v)$, $\tilde{g}(v+4)=g(v)+4$), so $g \in \Stab(C_\tau)$ preserves $C_\tau$ and maps $(C_\tau, w)$ isomorphically onto $(C_\tau, g \cdot w)$ in $\Aut(Q_3)$, yielding $\mathrm{face}(C_\tau, g \cdot w) = \mathrm{face}(C_\tau, w)$ identically. For each of the $24$ $Q_2$-subcubes $C = A \cap B \subset Q_4$ isomorphic to $C_\tau$ via $\phi_C : C \xrightarrow{\sim} C_\tau$, define
+    \begin{equation}\label{eq:q23-shift}
+    q(H_4; C) \;:=\; \frac{1}{|\Stab(C_\tau)|} \sum_{g \in \Stab(C_\tau)} (Q_\tau)_{g \cdot \phi_C(W_A),\, g \cdot \phi_C(W_B)},
+    \end{equation}
+    where $Q_\tau = D^{-2} V_\tau^\top V_\tau \succeq 0$ is supported on active wings with $\mathrm{face}(C_\tau, w) \in \mathcal{S}_{\mathrm{flag}}$. Replacing $\phi_C$ by $h \circ \phi_C$ ($h \in \Stab(C_\tau)$) permutes the sum, so~\eqref{eq:q23-shift} is independent of $\phi_C$.
+\end{enumerate}
+
+The full-$Q_4$ upper-bound functional is
+\begin{equation}\label{eq:B4-def}
+B_4(H_4) \;:=\; \frac{1}{8} \sum_{f \in \mathcal{F}(Q_4)} B_3(H_4|_f) \;+\; q_{02}(H_4) \;+\; \frac{1}{24} \sum_{C \in \mathcal{C}_2(Q_4)} q(H_4; C).
+\end{equation}
+Remarkably, \textbf{every} term in~\eqref{eq:B4-def} shares the exact integer common denominator $L_4 := 384$: $8 \cdot L_3 = 384$, the $(0,2)$ block has denominator $384$ (multiplier~$1$), and $24 \cdot |\Stab(C_\tau)|$ divides $192 \mid 384$ (multiplier $16/|\Stab(C_\tau)| \in \{2,4,8\}$).
+
+\subsection{Exact Canonical Coordinate, Wing-Bit, and Certificate Specification}\label{sec:spec}
+
+To allow independent reimplementation strictly from this paper and the certificate JSON (\texttt{certs/cert\_erdos86\_c4\_q4.json}):
+\begin{itemize}[leftmargin=1.5em]
+    \item \textbf{Vertex/edge orderings:} Vertices of $Q_d$ are $u \in \{0,\ldots,2^d-1\}$ in binary. Edges are ordered lexicographically as $(u, v)$ ($0 \le u < v < 2^d$, $\mathrm{popcount}(u \oplus v) = 1$): for $Q_2$, $e_0 = (0,1)$, $e_1 = (0,2)$, $e_2 = (1,3)$, $e_3 = (2,3)$; for $Q_3$, $(0,1)$, $(0,2)$, $(0,4)$, $(1,3)$, $(1,5)$, $(2,3)$, $(2,6)$, $(3,7)$, $(4,5)$, $(4,6)$, $(5,7)$, $(6,7)$.
+    \item \textbf{Canonical $Q_3$ classes:} Automorphisms $(\sigma, \mu) \in S_3 \times \{0..7\}$ act by $v \mapsto \mu \oplus \sum_{i=0}^2 ((v \gg \sigma(i)) \mathbin{\&} 1) 2^i$. Iterating $c = 0,\ldots,4095$ over the $2{,}902$ $C_4$-free masks assigns $\mathrm{cid} \in \{0..98\}$ in increasing order of each orbit's minimum representative $r_{\mathrm{cid}}$.
+    \item \textbf{$Q_3$ block flag indexing:} For $(s,m) = (0,1)$, type $t=0$ has $2$ flags ordered by bit $0 \in \{0,1\}$ (incident edge color). For $(s,m) = (1,2)$ with base edge $e_0 = (0,1)$ of color $t \in \{0,1\}$, flags are the $4$-bit $Q_2$ edge masks $c \in \{0..14\}$ in increasing integer order having bit~$0$ equal to $t$ ($8$ flags for $t=0$: $0,2,4,\ldots,14$; $7$ flags for $t=1$: $1,3,5,\ldots,13$, excluding $C_4$ mask $15$). Here $B_3^{\mathrm{int}}(H_3) = 4\,\mathrm{popcount}(H_3) D^2 + \sum_{b=1}^3 \sum_{(\theta,A,B)} \mathbf{1}[H_3|_\theta = t_b]\,(G_b)_{\mathrm{flag}(A),\mathrm{flag}(B)}$.
+    \item \textbf{Rooted $Q_2$-flag mask for $(0,2)$:} Given vertex $v_0 \in Q_4$ and ordered distinct coordinates $(c_1, c_2)$, define the $4$-vertex embedding $(v_0, v_0 \oplus 2^{c_1}, v_0 \oplus 2^{c_2}, v_0 \oplus 2^{c_1} \oplus 2^{c_2})$; bit $j \in \{0..3\}$ of $F(v_0; c_1,c_2) \in \{0..14\}$ records the color of edge $e_j$ in $Q_2$-edge order.
+    \item \textbf{Wing-bit bijection and $\Stab(C_\tau)$ action:} Embedding $Q_2$ on $\{0,1,2,3\} \subset Q_3$, base edges sit at $Q_3$-indices $(0,1,3,5)$; wing bits $0..3$ index opposite-$Q_2$ edges $(4,5)$, $(4,6)$, $(5,7)$, $(6,7)$ and bits $4..7$ index matching edges $(0,4)$, $(1,5)$, $(2,6)$, $(3,7)$. For $g \in \Aut(Q_2)$ with edge action $g_e$ and vertex action $g$, $g \cdot w$ maps bit $i \in \{0..3\}$ to $g_e(i)$ and bit $4+v$ to $4+g(v)$. Canonical $C_\tau$ ($\tau = 0..4$) are $(0,1,3,6,7)$.
+    \item \textbf{JSON schema and exact integer $B_4^{\mathrm{int}}$:} The JSON stores \texttt{D} ($10^6$), \texttt{L4} ($384$), \texttt{target\_num} ($5956$), \texttt{target\_den} ($10000$), \texttt{S\_flag} ($36$ IDs), \texttt{S\_enum} ($45$ IDs), \texttt{u\_num} ($36$ nonnegative ints aligned with \texttt{S\_flag}), \texttt{w02\_num} ($15$ ints), \texttt{V02} ($15 \times 15$ factor), \texttt{q3\_blocks} ($3$ entries with $s,m,t,V$), and \texttt{q2\_blocks} ($5$ entries with $\mathrm{tid},\mathrm{rep},\mathrm{wlist},V$). Setting $G := V^\top V$, the exact integer numerator of $B_4(H_4)$ over denominator $384 D^2$ is
+    \begin{align*}
+    B_4^{\mathrm{int}}(H_4) \;=\;& \sum_{f\in\mathcal{F}(Q_4)} B_3^{\mathrm{int}}(H_4|_f) \;+\; \sum_{\substack{v_0 \in Q_4 \\ \pi \in S_4}} (G_{02})_{F_A, F_B} \\
+    &+\; \sum_{C\in\mathcal{C}_2(Q_4)} \frac{16}{|\Stab(C_\tau)|}\sum_{g\in\Stab(C_\tau)} (G_\tau)_{g\cdot\phi_C(W_A),\,g\cdot\phi_C(W_B)}.
+    \end{align*}
+\end{itemize}
+
+\begin{proposition}[Explicit $O(1/n)$ Nonnegativity of $(0,2)$ and $Q_2 \to Q_3$ Shifts]\label{prop:asymp}
+Let $H_n$ be any $C_4$-free subgraph of $Q_n$ ($n \ge 4$), and let $K_{02} := \max_a (Q_{02})_{a,a}$ and $K_{23} := \max_{\tau, a} (Q_\tau)_{a,a}$. Then over all $\binom{n}{4}2^{n-4}$ subcubes $H_4 \subset H_n$:
+\[
+\mathbb{E}_{H_4 \subset H_n}\!\bigl[q_{02}(H_4)\bigr] \;\ge\; -\frac{4 K_{02}}{n - 3},
+\qquad
+\mathbb{E}_{H_4 \subset H_n}\!\left[\frac{1}{24}\sum_{C\in\mathcal{C}_2(H_4)} q(H_4; C)\right] \;\ge\; -\frac{K_{23}}{n - 3}.
+\]
+Hence, if $B_4(H_4) \le \lambda$ for every $C_4$-free coloring $H_4$ of $Q_4$, then $d_e(H_n) \le \lambda + O(1/n)$ and $\pi_e(C_4) \le \lambda$.
+\end{proposition}
+
+\begin{proof}
+For $q_{02}$, fix any vertex $v_0 \in Q_n$ and set $v := \sum_{(c_1,c_2) \in \mathcal{O}_n} e_{F(v_0; c_1, c_2)} \in \mathbb{R}^{15}$, summing over all $N := n(n-1)$ ordered pairs of distinct coordinates in $\{0..n-1\}$. Since $Q_{02} \succeq 0$,
+\[
+0 \;\le\; v^\top Q_{02} v \;=\; \sum_{\substack{(c_1,c_2), (c_3,c_4) \\ \{c_1,c_2\}\cap\{c_3,c_4\} = \emptyset}} (Q_{02})_{F(c_1,c_2), F(c_3,c_4)} \;+\; \sum_{\{c_1,c_2\}\cap\{c_3,c_4\} \neq \emptyset} (Q_{02})_{F(c_1,c_2), F(c_3,c_4)}.
+\]
+The first sum has $n(n-1)(n-2)(n-3)$ disjoint ordered pairs and equals $n(n-1)(n-2)(n-3)\,\mathbb{E}_{H_4}[q_{02}(H_4)]$ after averaging over $v_0 \in Q_n$. The second sum has $n(n-1)\bigl[n(n-1) - (n-2)(n-3)\bigr] = 2n(n-1)(2n-3)$ overlapping pairs, each bounded above by $K_{02}$ (by Cauchy--Schwarz on PSD $Q_{02}$, $|(Q_{02})_{a,b}| \le K_{02}$). Dividing by $n(n-1)(n-2)(n-3)$ gives
+\[
+\mathbb{E}_{H_4 \subset H_n}[q_{02}(H_4)] \;\ge\; -\frac{2(2n-3)}{(n-2)(n-3)} K_{02} \;\ge\; -\frac{4 K_{02}}{n - 3} \qquad (n \ge 4).
+\]
+For the $Q_2 \to Q_3$ shift, fixing $C \subset H_n$ and $g \in \Stab(C_\tau)$ and forming $v := \sum_{i=1}^{n-2} e_i$ over the $n-2$ orthogonal extensions gives $\frac{1}{(n-2)(n-3)}\sum_{i\neq j} e_i^\top Q_\tau e_j \ge -K_{23}/(n-3)$ exactly as in~\cite{Eriksson2026EdgeC6}. Combining with the $Q_3$ shift bound gives $\mathbb{E}_{H_4}[s_{\mathrm{tot}}(H_4)] \ge -C/(n-3)$ for a certificate-dependent constant $C \ge 0$; setting $s'(H_4) := s_{\mathrm{tot}}(H_4) + C/(n-3)$ and applying Lean~4 \texttt{avg\_le\_of\_pointwise\_le} gives $d_e(H_n) \le \lambda + C/(n-3)$, hence $\pi_e(C_4) \le \lambda$.
+\end{proof}
+
+\section{The \texorpdfstring{$(0,2)$}{(0,2)} Per-Facet Envelope and Two-Tier Pigeonhole Reduction}\label{sec:reduction}
+
+\begin{lemma}[Exact $(0,2)$ Per-Facet Linear Envelope; Lean~4 \texttt{q02\_envelope\_avg}]\label{lem:env02}
+If $Q_{02}$ and $w \in \mathbb{R}^{15}$ satisfy~\eqref{eq:env02}, then for every $C_4$-free edge coloring $H_4$ of $Q_4$,
+\[
+q_{02}(H_4) \;\le\; \frac{1}{8} \sum_{f \in \mathcal{F}(Q_4)} \bar{w}(H_4|_f),
+\qquad
+\text{where}\quad
+\bar{w}(H_3) \;:=\; \frac{1}{48} \sum_{v_0 \in Q_3} \sum_{\substack{c_1, c_2 \in \{0,1,2\} \\ c_1 \neq c_2}} w\bigl(F(v_0; c_1, c_2)\bigr).
+\]
+\end{lemma}
+
+\begin{proof}
+Applying~\eqref{eq:env02} to each of the $384$ terms in~\eqref{eq:q02-shift} and using the swap involution $(c_1,c_2,c_3,c_4) \mapsto (c_3,c_4,c_1,c_2)$ (Lean~4 \texttt{q02\_envelope\_avg}) gives
+\[
+q_{02}(H_4) \;\le\; \frac{1}{384} \sum_{v_0 \in Q_4} \sum_{(c_1,c_2,c_3,c_4) \in S_4} w\bigl(F(v_0; c_1, c_2)\bigr) \;=\; \frac{1}{192} \sum_{v_0 \in Q_4} \sum_{c_1 \neq c_2} w\bigl(F(v_0; c_1, c_2)\bigr),
+\]
+because each of the $16 \times 12 = 192$ rooted $Q_2$-faces $(v_0; c_1,c_2)$ in $Q_4$ has exactly $2$ orderings $(c_3,c_4)$ of the remaining coordinates. On the other hand, each rooted $Q_2$-face $(v_0; c_1,c_2) \subset Q_4$ lies in \emph{exactly $2$} of the $8$ $Q_3$-facets of $Q_4$ (fixing either $c_3$ to $(v_0)_{c_3}$ or $c_4$ to $(v_0)_{c_4}$). Therefore
+\[
+\frac{1}{8} \sum_{f \in \mathcal{F}(Q_4)} \bar{w}(H_4|_f) \;=\; \frac{1}{8 \cdot 48} \cdot 2 \sum_{v_0 \in Q_4} \sum_{c_1 \neq c_2} w\bigl(F(v_0; c_1, c_2)\bigr) \;=\; \frac{1}{192} \sum_{v_0 \in Q_4} \sum_{c_1 \neq c_2} w\bigl(F(v_0; c_1, c_2)\bigr),
+\]
+completing the proof. Note that $w$ need not be nonnegative and no support restriction on $Q_{02}$ is needed.
+\end{proof}
+
+\begin{lemma}[$Q_4$ Opposite-Face Pigeonhole \& Per-Face $Q_2 \to Q_3$ Envelope; Lean~4]\label{lem:pigeonhole}
+Let $F_{\mathrm{flag}} \subseteq F_{\mathrm{enum}} \subseteq \mathcal{F}(Q_4)$ with no opposite pair in $F_{\mathrm{enum}}$, and set $m_f := |F_{\mathrm{flag}}|$, $m_e := |F_{\mathrm{enum}} \setminus F_{\mathrm{flag}}|$, and $k := |\mathcal{F}(Q_4) \setminus F_{\mathrm{enum}}|$. Then $m_f + m_e \le 4$, $m_f + m_e + k = 8$, $k \ge 4$, and under~\eqref{eq:env23} with $u \ge 0$,
+\[
+\frac{1}{24} \sum_{C \in \mathcal{C}_2(Q_4)} q(H_4; C) \;=\; \frac{1}{48} \sum_{f_1 \sim f_2} q(f_1, f_2) \;\le\; \frac{1}{8} \sum_{f \in F_{\mathrm{flag}}} \frac{m_f - 1}{6}\, u_{\mathrm{face}(f)}.
+\]
+\end{lemma}
+
+\begin{proof}
+Projection onto the fixed coordinate is injective on $F_{\mathrm{enum}}$, giving $m_f + m_e \le 4$ and $k \ge 4$. Each $f \in F_{\mathrm{flag}}$ has at most $m_f - 1$ non-opposite neighbors in $F_{\mathrm{flag}}$; symmetrizing $\frac{1}{2}(u(f_1)+u(f_2))$ over $F_{\mathrm{flag}}$ and factoring $\frac{1}{48} = \frac{1}{8}\cdot\frac{1}{6}$ yields the bound (verified in Lean~4 as \texttt{q4\_pigeonhole\_two\_tier} and \texttt{per\_face\_q2\_envelope}).
+\end{proof}
+
+\begin{lemma}[Completeness of Case-1 Opposite-Pair Enumeration on $C_4$-Free $Q_4$]\label{lem:case1}
+Let $\mathcal{L}(\mathcal{S}_{\mathrm{enum}}) := \{c \in \{0..4095\} : c \text{ is } C_4\text{-free and } \mathrm{cid}(c) \in \mathcal{S}_{\mathrm{enum}}\}$. Every $C_4$-free edge coloring $H_4$ of $Q_4$ having an opposite pair of $Q_3$-facets in $\mathcal{S}_{\mathrm{enum}}$ is $\Aut(Q_4)$-isomorphic to a triple $(c_0, c_1, m)$ (bottom face $c_0$ at $x_3=0$, top face $c_1$ at $x_3=1$, matching mask $m \in \{0..255\}$) such that $c_0 = r_{\mathrm{cid}_0}$ ($\mathrm{cid}_0 \in \mathcal{S}_{\mathrm{enum}}$), $c_1 \in \mathcal{L}(\mathcal{S}_{\mathrm{enum}})$ with $\mathrm{cid}(c_1) \ge \mathrm{cid}_0$ is one representative per $\Stab_{\Aut(Q_3)}(c_0)$-orbit, and $m$ is one representative per $\Stab_{\Aut(Q_3)}(c_0, c_1)$-orbit such that all $6$ cross-$Q_3$-facets are $C_4$-free. Conversely, every such triple is $C_4$-free on $Q_4$ (by Proposition~\ref{prop:c4-in-q2}), and $B_4$ is $\Aut(Q_4)$-invariant.
+\end{lemma}
+
+\begin{proof}[Proof of Theorem~\ref{thm:reduction}]
+If $F_{\mathrm{enum}}$ contains an opposite pair, hypothesis~(i) via Lemma~\ref{lem:case1} yields $B_4(H_4) \le \lambda$. Otherwise, combining Lemmas~\ref{lem:env02} and~\ref{lem:pigeonhole} and partitioning $\mathcal{F}(Q_4) = F_{\mathrm{flag}} \sqcup (F_{\mathrm{enum}} \setminus F_{\mathrm{flag}}) \sqcup (\mathcal{F}(Q_4) \setminus F_{\mathrm{enum}})$ gives $B_4(H_4) \le \frac{m_f}{8} M_{\mathrm{flag}}(m_f) + \frac{m_e}{8} M_{\mathrm{mid}} + \frac{k}{8} M_{\mathrm{out}} \le \lambda$ by hypothesis~(ii) (formally verified in Lean~4 as \texttt{two\_tier\_universal\_q4\_bound}). Proposition~\ref{prop:asymp} then gives $\pi_e(C_4) \le \lambda$.
+\end{proof}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+    box/.style={rectangle, rounded corners=3pt, draw=blue!55!black, fill=blue!5, thick, align=center, font=\small, inner sep=6pt},
+    case/.style={rectangle, rounded corners=3pt, draw=teal!60!black, fill=teal!5, thick, align=center, font=\small, inner sep=6pt},
+    final/.style={rectangle, rounded corners=3pt, draw=green!50!black, fill=green!7, very thick, align=center, font=\small, inner sep=6pt},
+    arrow/.style={-{Stealth[length=2.5mm]}, thick, draw=black!75}
+]
+\node[box, text width=13.4cm] (top) {\textbf{Arbitrary $C_4$-free Edge Coloring $H_4$ of Full 32-Edge $Q_4$}\\
+($8$ $Q_3$-facets in $4$ opposite pairs; $Q_3 + Q_{02} + Q_{2\to 3}$ blocks; common denominator $L_4 = 384$)\\
+Nested tight $Q_3$-facet sets: $|\mathcal{S}_{\mathrm{flag}}| = 36 \subsetneq |\mathcal{S}_{\mathrm{enum}}| = 45 \subsetneq |\mathcal{H}_e(Q_3)| = 99$};
+
+\node[case, below=0.95cm of top, xshift=-3.65cm, text width=6.4cm, minimum height=2.95cm] (left) {
+\textbf{Case 1: Opposite Pair in $\mathcal{S}_{\mathrm{enum}}$}\\
+$\exists c \in \{0..3\}: (c,0), (c,1) \in F_{\mathrm{enum}}$\\[3pt]
+Exhaustive enum.\ mod $\Aut(Q_3)\times\mathbb{Z}_2$:\\
+$2{,}102{,}206$ reps ($3{,}801{,}298$ valid triples)\\
+Exact integer check $B_4 \le \lambda$ (Lemma~\ref{lem:case1})
+};
+
+\node[case, below=0.95cm of top, xshift=3.65cm, text width=6.4cm, minimum height=2.95cm] (right) {
+\textbf{Case 2: No Opposite Pair in $\mathcal{S}_{\mathrm{enum}}$}\\
+Pigeonhole $\implies m_f + m_e \le 4,\; k \ge 4$\\[3pt]
+$(0,2)$ envelope $q_{02} \le \frac{1}{8}\sum \bar{w}$ (Lemma~\ref{lem:env02})\\
+$M_{\mathrm{out}} = 0.49373474 < 1/2$ slack cushion\\
+$15$ linear inequalities $\implies B_4 \le \lambda$
+};
+
+\node[final, below=5.0cm of top, text width=13.4cm] (bot) {
+\textbf{Unconditional Full-$Q_4$ Bound for Erd\H{o}s~\#86:}\quad $B_4(H_4) \le \lambda$ for \textbf{every} $C_4$-free $Q_4$\\
+$\pi_e(C_4) \le \frac{952{,}933{,}058{,}431}{1{,}600{,}000{,}000{,}000} \approx 0.59558316 < \frac{1489}{2500} < 0.59913 < \frac{3}{5} < 0.60318$
+};
+
+\draw[arrow] (top.south) -- ++(0,-0.42) -| (left.north);
+\draw[arrow] (top.south) -- ++(0,-0.42) -| (right.north);
+\draw[arrow] (left.south) -- ([xshift=-3.65cm]bot.north);
+\draw[arrow] (right.south) -- ([xshift=3.65cm]bot.north);
+\end{tikzpicture}
+\caption{Architecture of the Full-$Q_4$ $(0,2)$-Envelope + Two-Tier Opposite-Face Pigeonhole Reduction for Erd\H{o}s Problem~\#86 (Theorem~\ref{thm:reduction}). Every $C_4$-free 32-edge $Q_4$ is covered by Case~1 ($2.10\text{M}$ reps) or Case~2 ($15$ linear inequalities with $M_{\mathrm{out}} < 1/2$).}
+\label{fig:arch-c4}
+\end{figure}
+
+\section{Certified SDP Optimization, Rounding, and Verification}\label{sec:certs}
+
+\subsection{Active-Set Conic Optimization and Constructive Gram Rounding}
+
+We solve the coupled $(Q_3, Q_{02}, Q_{2\to 3})$ Two-Tier conic program via active-set cutting planes in \texttt{scripts/solve\_q4\_c4\_sdp.py} (Clarabel via CVXPY): starting from $2{,}000$ high-scoring Case-1 $Q_4$'s, each round adds up to $800$ violating Case-1 configurations until zero violators remain across all $2{,}102{,}206$ representatives (converging in 9 rounds with $6{,}614$ active constraints). Selecting $|\mathcal{S}_{\mathrm{flag}}| = 36$ and adaptively growing $|\mathcal{S}_{\mathrm{enum}}| = 38 \to 42 \to 45$ drives $M_{\mathrm{out}}$ strictly below Erd\H{o}s's $1/2$ threshold ($0.49373474$) and balances the Case-1 maximum ($0.59558312$) and the $(4,0,4)$ tail maximum ($0.59558316$) to 7 decimal places.
+
+Constructive Gram-factored rounding (\texttt{scripts/round\_certificate.py}, $D = 10^6$) eigendecomposes each PSD block, drops numerical noise ($\mu_k \le 10^{-11}$), forms integer factors $V_{k,j} := \mathrm{round}(D\sqrt{\mu_k}\, v_{k,j}) \in \mathbb{Z}$ guaranteeing $D^{-2} V^\top V \succeq 0$ identically, and raises integer envelopes $w_{02} \in \mathbb{Z}^{15}$ and $u \in \mathbb{Z}_{\ge 0}^{36}$ to satisfy~\eqref{eq:env02}--\eqref{eq:env23} identically in $\mathbb{Z}$ across all $120 + 8{,}809 = 8{,}929$ upper-triangular entries (Table~\ref{tab:cert}).
+
+\begin{table}[t]
+\centering
+\caption{Exact parameters and verification metrics of the Full-$Q_4$ certificate for Erd\H{o}s~\#86 ($\pi_e(C_4)$, $D = 10^6$, common denominator $L_4 = 384$).}
+\label{tab:cert}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{ll}
+\toprule
+Quantity & Certified Value \\
+\midrule
+Certificate file & \texttt{certs/cert\_erdos86\_c4\_q4.json} ($82{,}863$ bytes) \\
+Full SHA-256 & \texttt{9a660dc910095a54951744b4bd642f104ae95f4ccba965f7ec6aefabf793a560} \\
+$Q_3$ classes / labeled valid $Q_3$ & $99$ classes / $2{,}902$ valid ($6$ forbidden $C_4$ masks) \\
+$|\mathcal{S}_{\mathrm{flag}}|,\; |\mathcal{S}_{\mathrm{enum}}|$ & $36,\; 45$ \\
+$Q_3$ PSD blocks ($3$ total) & $(0,1)$ dim $2$; $(1,2)$ type $0$ dim $8$; $(1,2)$ type $1$ dim $7$ \\
+$Q_4$ $(0,2)$ block ($1$ total) & dim $15$ (rank $15$, $120$ integer envelope checks PASS) \\
+$Q_2 \to Q_3$ labeled-type blocks ($5$ total) & dims $29,\; 59,\; 67,\; 21,\; 90$ ($8{,}809$ integer envelope checks PASS) \\
+Case-1 reps (canonical-bottom valid triples) & $2{,}102{,}206$ reps ($3{,}801{,}298$ valid triples) \\
+Pigeonhole tail inequalities ($m_f + m_e \le 4$) & $15/15$ exact \texttt{Fraction} inequalities PASS \\
+$M_{\mathrm{out}},\; M_{\mathrm{mid}}$ & $0.49373474\;(<\!1/2),\; 0.54621469$ \\
+$M_{\mathrm{flag}}(1) \to M_{\mathrm{flag}}(4)$ & $0.633492,\; 0.654805,\; 0.676118,\; 0.697431$ \\
+Exact Case-1 $Q_4$ maximum & $28{,}587{,}989{,}852{,}261 / 48{,}000{,}000{,}000{,}000 \approx 0.59558312$ \\
+Exact Tail maximum at $(4, 0, 4)$ & $952{,}933{,}058{,}431 / 1{,}600{,}000{,}000{,}000 \approx 0.59558316$ \\
+Certified clean target $\lambda$ & $1489 / 2500 = 5956 / 10000 = 0.5956$ \\
+Exact positive margin to $1489/2500$ & $+26{,}941{,}569 / 1{,}600{,}000{,}000{,}000 \approx +1.68 \times 10^{-5}$ \\
+Zero-float verification time & $62.3\text{ s}$ (primary) + $3.17\text{ s}$ (cross-verifier) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Lean 4.31.0 Formalization and Dual Zero-Float Verification}
+
+Our Lean~4.31.0 library (\texttt{Erdos86C4/}) formally verifies 12 core theorems with zero \texttt{sorry}, zero \texttt{admit}, zero \texttt{native\_decide}, and strictly the standard axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}), audited by \texttt{CheckAxioms.lean} (Table~\ref{tab:lean}).
+
+\begin{table}[t]
+\centering
+\caption{Summary of the 12 core theorems formally verified in Lean~4.31.0 (0 \texttt{sorry}, 0 \texttt{admit}, 0 \texttt{native\_decide}, standard axioms only).}
+\label{tab:lean}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lll}
+\toprule
+Module & Theorem Identifier & Mathematical Content \\
+\midrule
+\texttt{Basic} & \texttt{closed\_walk\_even\_count} & Every coordinate appears evenly in a closed walk in $Q_n$ \\
+\texttt{Basic} & \texttt{closed\_walk4\_at\_most\_two\_dirs} & Every closed 4-walk in $Q_n$ spans $\le 2$ coordinates ($C_4 \subset Q_2$) \\
+\texttt{PigeonholeQ4} & \texttt{opposite\_face\_pigeonhole} & No opposite pair in $E \subset \mathcal{F}(Q_d) \implies |E| \le d$ \\
+\texttt{PigeonholeQ4} & \texttt{q4\_pigeonhole\_two\_tier} & $Q_4$ two-tier split: $m_f + m_e \le 4,\; k \ge 4$ \\
+\texttt{PigeonholeQ4} & \texttt{non\_opposite\_degree\_le} & Non-opposite degree in $F_{\mathrm{flag}}$ is $\le |F_{\mathrm{flag}}| - 1$ \\
+\texttt{PigeonholeQ4} & \texttt{gram\_quad\_nonneg} & $x^\top (D^{-2} V^\top V) x \ge 0$ for all $D > 0$ \\
+\texttt{PigeonholeQ4} & \texttt{avg\_le\_of\_pointwise\_le} & Finite subcube averaging given $\sum s_i \ge 0$ \\
+\texttt{PigeonholeQ4} & \texttt{q02\_envelope\_avg} & Lemma~\ref{lem:env02} symmetric $(0,2)$ envelope collapse \\
+\texttt{PigeonholeQ4} & \texttt{per\_face\_q2\_envelope} & Lemma~\ref{lem:pigeonhole} per-face $Q_2 \to Q_3$ envelope bound \\
+\texttt{PigeonholeQ4} & \texttt{two\_tier\_q4\_master\_bound} & Combined $(0,2)$ + two-tier tail bound for no-opp-pair $Q_4$ \\
+\texttt{PigeonholeQ4} & \texttt{two\_tier\_universal\_q4\_bound} & Finite core of Theorem~\ref{thm:reduction} (all $C_4$-free $Q_4$) \\
+\texttt{PigeonholeQ4} & \texttt{certified\_erdos86\_record\_comparisons} & Exact $\mathbb{Q}$ checks ($< 1489/2500 < 0.59913 < 3/5 < 0.60318$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two separate author-authored, pure-stdlib Python~3 implementations enforce an AST zero-float self-audit (\texttt{float\_literals=0}, \texttt{float\_names=0}):
+\begin{enumerate}[leftmargin=2em]
+    \item \textbf{Primary Exact Integer Verifier} (\nolinkurl{verify/verify_zero_float.py}): Verifies all $99$ $Q_3$ classes, $120 + 8{,}809 = 8{,}929$ exact integer envelope inequalities, $15/15$ exact \texttt{Fraction} tail inequalities, and all $2{,}102{,}206$ Case-1 representatives in exact integer arithmetic with denominator $384 \cdot 10^{12}$ ($62.3\text{ s}$).
+    \item \textbf{Second Zero-Float Cross-Verifier} (\nolinkurl{verify/verify_cross_and_invariance.py}): Using a separate \texttt{Fraction} evaluator, verifies Burnside/orbit $Q_3$ counts ($99$ classes, $2{,}902$ valid), Erd\H{o}s's alternate-layer $1/2$ coloring on $Q_5$ ($10$ $Q_4$'s) and $Q_6$ ($60$ $Q_4$'s) asserting strictly positive average $Q_3$ and $(0,2)$ shifts and nonnegative $Q_2 \to Q_3$ shifts, exact $\Aut(Q_4)$ invariance across $50/50$ random automorphisms, $200/200$ random no-opposite-pair tail checks, and non-circular Case-1 completeness: brute-force counting all canonical-bottom valid triples $(r_{\mathrm{cid}_0}, c_1, m)$ with $\mathrm{cid}(c_1) \ge \mathrm{cid}_0$ without group reduction yields $\mathrm{raw\_valid} = 3{,}801{,}298$, matching the stabilizer orbit sum over all $2{,}102{,}206$ representatives identically ($3.17\text{ s}$).
+\end{enumerate}
+
+\section{Open Problems}\label{sec:open}
+
+\begin{openproblem}[Exact Limit of Full-$Q_4$ Edge Flag Algebras for $\pi_e(C_4)$]
+Our certificate restricts $Q_2 \to Q_3$ support to $|\mathcal{S}_{\mathrm{flag}}| = 36$ and Case-1 enumeration to $|\mathcal{S}_{\mathrm{enum}}| = 45$ out of $99$ $Q_3$ classes, reaching $0.59558316$. Pushing $|\mathcal{S}_{\mathrm{flag}}|, |\mathcal{S}_{\mathrm{enum}}| \to 55$--$65$ may lower $\pi_e(C_4)$ below $0.590$. What is the exact unrestricted $Q_4$ edge flag-algebra optimum for Erd\H{o}s~\#86?
+\end{openproblem}
+
+\begin{openproblem}[Explicit Finite-$n$ Threshold Below $0.596$]
+Combining Theorem~\ref{thm:c4} with explicit diagonal bounds $K_{02}, K_{23}$ from Proposition~\ref{prop:asymp} gives an explicit finite-$n$ bound $d_e(H_n) \le 0.59558316 + C/(n-3)$. Can regularizing the diagonal norm of $Q_{02}$ and $Q_\tau$ certify $\ex(Q_n, C_4) < 0.596\, n 2^{n-1}$ for all $n \ge n_0$ with small explicit $n_0$?
+\end{openproblem}
+
+\begin{openproblem}[Resolving Erd\H{o}s Problem~\#86 ($\pi_e(C_4) = 1/2$)]
+Even with $M_{\mathrm{out}} = 0.49373 < 1/2$, tight Case-1 $Q_4$ configurations still sustain $B_4 \approx 0.5956$. Can structural stability analysis of the active extreme $Q_4$ colorings in our certificate guide a non-flag-algebraic proof that $\pi_e(C_4) = 1/2$?
+\end{openproblem}
+
+\begin{thebibliography}{99}
+
+\bibitem{Baber2012}
+R.~Baber,
+\emph{Tur\'an densities of hypercubes},
+arXiv:1201.3587 (2012).
+
+\bibitem{Balogh2014}
+J.~Balogh, P.~Hu, B.~Lidick\'y, and H.~Liu,
+\emph{Upper bounds on the size of $4$- and $6$-cycle-free subgraphs of the hypercube},
+European Journal of Combinatorics \textbf{35} (2014), 75--85.
+
+\bibitem{Brass1995}
+P.~Brass, H.~Harborth, and H.~Nienborg,
+\emph{On the maximum number of edges in a $C_4$-free subgraph of $Q_n$},
+Journal of Graph Theory \textbf{19} (1995), 17--23.
+
+\bibitem{Chung1992}
+F.~R.~K.~Chung,
+\emph{Subgraphs of a hypercube containing no small even cycles},
+Journal of Graph Theory \textbf{16} (1992), 273--286.
+
+\bibitem{Erdos1984}
+P.~Erd\H{o}s,
+\emph{On some problems in graph theory, combinatorial analysis and combinatorial number theory},
+in Graph Theory and Combinatorics (Cambridge, 1983), Academic Press (1984), 1--17.
+
+\bibitem{Erdos1991}
+P.~Erd\H{o}s,
+\emph{Problems and results in combinatorial analysis and combinatorial number theory},
+in Graph Theory, Combinatorics, and Applications, Vol.~1, Wiley (1991), 397--406.
+
+\bibitem{Eriksson2026Erdos86Glued}
+L.~Eriksson,
+\emph{Breaking the $3/5$ Barrier for Erd\H{o}s Problem~\#86: A Formally Verified Flag-Algebra Bound on $\ex(Q_n, C_4)$},
+Zenodo, \texttt{doi:10.5281/zenodo.24731530} (November 30, 2026).
+
+\bibitem{Eriksson2026Vertex}
+L.~Eriksson,
+\emph{Breaking 14-Year Hypercube Vertex Tur\'an Barriers: Certified Full-$Q_5$ Bounds for $\pi_v(Q_3)$ and $\pi_v(C_6)$ via Two-Tier Opposite-Face Pigeonhole Flag Algebras},
+AIRR.SCIENCE \texttt{ARR-2026-6WJNQG797D8KAT3M} (December 2026).
+
+\bibitem{Eriksson2026EdgeC6}
+L.~Eriksson,
+\emph{Certified Full-$Q_4$ Edge Flag-Algebra Bound for $\pi_e(C_6)$ and $\pi_e(C_{10})$ via Two-Tier Opposite-Face Pigeonhole Reduction},
+AIRR.SCIENCE \texttt{ARR-2026-6Z1E0GXZCQ8QB8EX} (December 2026).
+
+\bibitem{Minamoto2026}
+M.~Minamoto,
+\emph{$C_4$-free subgraphs of the hypercubes $Q_6$, $Q_7$, and $Q_8$: odd squares, fully frustrated models, and computational structure},
+arXiv:2603.29127 (2026).
+
+\bibitem{Razborov2007}
+A.~A.~Razborov,
+\emph{Flag algebras},
+Journal of Symbolic Logic \textbf{72} (2007), 1239--1282.
+
+\bibitem{Thomason2009}
+A.~Thomason and P.~Wagner,
+\emph{Bounding the size of square-free subgraphs of the hypercube},
+Discrete Mathematics \textbf{309} (2009), 1730--1735.
+
+\end{thebibliography}
+
+\end{document}
